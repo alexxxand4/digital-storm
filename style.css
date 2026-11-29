@@ -96,33 +96,34 @@ dialog{background:#191f22;color:var(--text);border:1px solid #41484b;border-radi
 @media(max-width:690px){.bar,main,footer{width:calc(100% - 28px)}.bar{height:60px;gap:12px}.brand{font-size:11px;gap:6px}.brandmark{width:31px;height:31px}.brandmark svg{width:21px;height:21px}nav{gap:2px}nav button{font-size:13px;padding:6px 9px;gap:5px}.help span{display:none}.help{padding:6px}main{padding-top:23px}.page-intro{display:block;margin-bottom:17px}.progressBox{width:100%;margin-top:17px}.segments{margin-top:5px}.sub{font-size:14px}.topgrid{grid-template-columns:minmax(0,1fr);gap:13px}.crisis{padding:19px}.crisis h2{margin:13px 0 9px}.impact{margin:13px 0}.cards{grid-template-columns:1fr 1fr;gap:10px}.section-title h2{font-size:19px}.section-title{margin:22px 0 10px}.link{font-size:13px}.metric{padding:13px}.route{grid-template-columns:repeat(2,1fr)}.footright{font-size:10px}.dialog-inner,.panel{padding:18px}
   .monitor {
     display:grid;
-    grid-template-columns:minmax(0,1fr);
-    grid-template-areas:"status" "warehouse" "caption";
+    grid-template-columns:minmax(0,42%) minmax(0,1fr);
+    grid-template-areas:"warehouse status" "warehouse caption";
     width:100%;
     min-width:0;
     min-height:0;
-    background:#0e1213;
+    padding:10px;
+    column-gap:12px;
+    align-content:center;
+    background:#111819;
   }
   .monitor::before {content:none}
-  .monitor-top {grid-area:status;padding:12px 14px 4px}
+  .monitor-top {grid-area:status; padding:0 0 4px}
+  .monitor-meta {display:none}
   .facility-art {
     grid-area:warehouse;
     position:static;
     z-index:auto;
     display:block;
-    height:clamp(155px,46vw,255px);
     width:100%;
+    height:clamp(88px,25vw,144px);
+    align-self:center;
     object-fit:contain;
     mix-blend-mode:normal;
   }
-  .monitor-bottom {
-    grid-area:caption;
-    align-items:center;
-    padding:9px 14px;
-    background:#151b1c;
-    border-top:1px solid var(--border);
-  }
-  .monitor-control {width:44px;height:44px;flex-shrink:0}
+  .monitor-bottom {grid-area:caption; align-items:center; padding:0; gap:4px; background:none}
+  .monitor-bottom h2 {font-size:clamp(15px,4vw,20px); overflow-wrap:anywhere}
+  .monitor-control {width:34px;height:44px;flex-shrink:0}
+
 }
 @media(max-width:370px){
   .bar{gap:8px}
