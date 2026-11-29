@@ -124,5 +124,10 @@ dialog{background:#191f22;color:var(--text);border:1px solid #41484b;border-radi
   }
   .monitor-control {width:44px;height:44px;flex-shrink:0}
 }
+@media(max-width:370px){
+  .bar{gap:8px}
+  nav button{padding-inline:7px}
+  nav svg{display:none}
+}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;scroll-behavior:auto!important}}
 @media print{body{background:white;color:black;font-size:11pt}header,footer,.actions,.page-intro .progressBox,dialog,#system-msg,.noprint{display:none!important}main{width:100%;padding:0}.panel,.metric{background:white;color:black;border:1px solid #bbb;break-inside:avoid}.reportScore,.sub,.note,.metriclabel,.metricvalue small,.reportScore small,.eyebrow,.kicker{color:#333}.logrow{break-inside:avoid}.positive,.negative{color:#333}.cards{grid-template-columns:repeat(4,1fr)}}
