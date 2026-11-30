@@ -155,3 +155,5 @@ dialog{background:#191f22;color:var(--text);border:1px solid #41484b;border-radi
 .profile-tradeoffs{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
 .dossier h2{font-size:21px;margin-bottom:8px}.profile-tradeoffs p{color:#c1cbcc}.dossier .primary{text-decoration:none}
 @media(max-width:540px){.profile-tradeoffs{grid-template-columns:1fr}.dossier h1{overflow-wrap:anywhere}}
+
+.crisis p, .case-brief p, .dialog-inner > p {white-space:pre-line}
