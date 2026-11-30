@@ -18,6 +18,13 @@ function heading(title,sub){return `<div class="page-intro"><div><div class="eye
 function cards(){return `<div class="cards">${["budget","fleet","staff","service"].map((k,i)=>`<article class="metric" style="--tone:${tones[i]}"><div class="metriclabel"><span class="metricicon">${icon(metrics[k][2])}</span>${metrics[k][0]}</div><div class="metricvalue">${num(game.stats[k])}<small>${unit(k)}</small></div><div class="meter"><b style="width:${Math.min(100,game.stats[k]/(k==="service"?100:k==="budget"?fundedBudget(game):initial[k])*100)}%"></b></div></article>`).join("")}</div>`;}
 function monitor(){return `<section class="monitor"><img class="facility-art" src="./center.webp" alt="Изометрическая модель склада с погрузочными доками и грузовиками"><div class="monitor-top"><span class="monitor-meta">${icon("scan")} ОБЗОР ОБЪЕКТА</span><span class="live"><i class="dot"></i> ONLINE</span></div><div class="monitor-bottom"><div><span class="kicker">ОБЪЕКТ ЛЦ–01</span><h2>Логистический центр</h2></div><button class="monitor-control" data-action="map" aria-label="Увеличить изображение склада">${icon("maximize")}</button></div></section>`;}
 function crisisCard(){
+ if(game.atDesk){
+  const wheel=marketDue(game),final=game.round===rounds.length-1;
+  const heading=game.phase==="marketResult"?"Событие рынка учтено":`Раунд ${game.round+1} завершён`;
+  const label=final?"Открыть итоговый отчёт":wheel?"Открыть колесо фортуны":`Начать раунд ${game.round+2}`;
+  const detail=final?"Все решения сохранены. Итоговый отчёт можно показать преподавателю.":wheel?"Перед второй половиной игры вас ждёт событие рынка.":`Следующая ситуация — «${rounds[game.round+1].name}».`;
+  return `<article class="crisis"><div class="crisis-head"><span class="chip">${icon("check")} Ход завершён</span></div><h2>${heading}</h2><p>${detail}</p>${cta("advance",label,final?"trophy":wheel?"compass":"flag")}</article>`;
+ }
  const market=game.phase.startsWith("market");
  const label={brief:"Начать раунд",quiz:"Ответить на вопрос",strategy:"Выбрать стратегию",roll:"Бросить кубик",result:"Посмотреть результат",market:"Крутить колесо",marketResult:"Посмотреть событие"};
  const signal=market?["Секторов на колесе","8"]:r().signal;
@@ -53,21 +60,38 @@ function die(n){const dots=[[5],[1,9],[1,5,9],[1,3,7,9],[1,3,5,7,9],[1,3,4,6,7,9
 function picker(items,kind,chosen){
  return items.map((s,i)=>`<button class="pick ${i===chosen?"selected":""}" aria-pressed="${i===chosen}" data-action="${kind}" data-index="${i}" ${typeof s==="object"&&(optionCost(s,game.stats.budget)>game.stats.budget || (s.percent>0 && !game.stats.budget))?"disabled":""}><span class="letter">${"АБВГ"[i]}</span><span>${typeof s==="string"?s:s.name}${typeof s==="object"?`<small><span class="cost-tag">${optionCost(s,game.stats.budget)} ЛК${s.percent!==undefined?` · ${s.percent}% бюджета`:""}</span><span class="risk-tag">Риск: ${s.risk.toLowerCase()}</span>${(optionCost(s,game.stats.budget)>game.stats.budget || (s.percent>0 && !game.stats.budget))?" · Недостаточно средств":""}</small>`:""}</span></button>`).join("");
 }
+function partnerPicker(rd){
+ const profiles=[
+  ["truck","Транспорт","15 машин · 97% доставок вовремя","Раунд 17 · городской транспорт","Сервис +4 или +8. При большом успехе также экология +4."],
+  ["activity","Холодовая логистика","9 рефрижераторов · точность мониторинга 98%","Раунд 13 · контроль груза","Запасы +4 и сервис +3 либо запасы +8 и сервис +6."],
+  ["warehouse","Хранение","450 палетомест · точность учёта 96%","Раунд 12 · переполнение склада","Запасы +4 и сервис +3 либо запасы +8 и сервис +6."],
+  ["users","Собственные ресурсы","Работа силами своей команды","Без договора","Сохраняете бюджет. Помощь партнёра в будущих кризисах недоступна."]
+ ];
+ return `<div class="partners">${rd.options.map((o,i)=>{
+  const [symbol,category,capacity,when,effect]=profiles[i];
+  const selected=game.option===i,disabled=o.cost>game.stats.budget;
+  return `<button type="button" class="partner" aria-pressed="${selected}" data-action="option" data-index="${i}" ${disabled?"disabled":""}>
+   <span class="partner-top"><span class="partner-icon">${icon(symbol)}</span><span>${category}</span><span class="partner-check">${selected?icon("check"):""}</span></span>
+   <strong>${o.name.split(" · ")[0]}</strong><span class="partner-cap">${capacity}</span>
+   <span class="partner-price">${o.cost} ЛК · Риск: ${o.risk.toLowerCase()}</span>
+   <b>${when}</b><span>${effect}</span>${disabled?"<small>Недостаточно средств</small>":""}</button>`;
+ }).join("")}</div>`;
+}
 function modalBox(title,content,overline=""){return `<div class="dialog-inner"><div class="dialog-head"><div>${overline?`<span class="kicker">${overline}</span>`:""}<h2 id="modal-title" tabindex="-1">${title}</h2></div><button class="iconbtn" data-action="close" aria-label="Закрыть">${icon("x")}</button></div>${content}</div>`;}
 function playContent(){
  const rd=r(),step=`Раунд ${pad(game.round+1)} / ${pad(campaignLength(game))}`;
  if(game.phase==="quiz")return modalBox("Вопрос на знания",`<p>${rd.question}</p>${picker(rd.answers,"answer",game.answer)}<p class="note">Правильный ответ даёт +1 к броску и ${knowledgeMaximum/rounds.length} баллов в отчёте.</p><button class="primary" data-action="confirmAnswer" ${game.answer===null?"disabled":""}>Подтвердить ответ</button>`,step);
  if(game.phase==="strategy"){
  const yes=game.answer===rd.correct;
- return modalBox("Выберите стратегию",`<p class="feedback ${yes?"correct":"neutral"}"><b>${yes?"Верно! Бонус к броску +1.":"Без бонуса к броску."}</b> ${rd.explanation}</p><section class="case-brief" aria-label="Ситуация раунда"><div class="case-label">${icon("clipboard-list")} Ситуация</div><h3>${rd.name}</h3><p>${rd.intro}</p></section><div class="option-head"><strong>Варианты действий</strong><span>${icon("coins")}${num(game.stats.budget)} ЛК</span></div>${picker(rd.options,"option",game.option)}<button class="primary" data-action="confirmOption" ${game.option===null?"disabled":""}>Перейти к броску</button>`,step);}
+ return modalBox(game.round===10?"Выберите партнёра":"Выберите стратегию",`<p class="feedback ${yes?"correct":"neutral"}"><b>${yes?"Верно! Бонус к броску +1.":"Без бонуса к броску."}</b> ${rd.explanation}</p><section class="case-brief" aria-label="Ситуация раунда"><div class="case-label">${icon("clipboard-list")} Ситуация</div><h3>${rd.name}</h3><p>${rd.intro}</p></section><div class="option-head"><strong>Варианты действий</strong><span>${icon("coins")}${num(game.stats.budget)} ЛК</span></div>${game.round===10?partnerPicker(rd):picker(rd.options,"option",game.option)}<button class="primary" data-action="confirmOption" ${game.option===null?"disabled":""}>Перейти к броску</button>`,step);}
  if(game.phase==="roll"){
  const o=rd.options[game.option];
  return modalBox("Бросок кубика",`<p>${o.name}</p>${o.percent===0?'<p class="note">Выбрано сохранение бюджета. При любом броске вложение и возврат равны нулю.</p>':""}<div class="dicewrap">${die(5)}</div><div class="statline">Стоимость решения<b>${optionCost(o,game.stats.budget)} ЛК</b></div><div class="statline">Бонус за ответ<b>+${Number(game.answer===rd.correct)}</b></div><div class="statline">Штраф за состояние центра<b>${penalty(game.stats,o)?"−1":"0"}</b></div>${cta("roll","Бросить кубик")}`,step);}
  if(game.phase==="result"){
  const l=game.log.at(-1),res=rd.options[l.option].results[l.tier];
- return modalBox(outcomes[l.tier],`<div class="resultbox">${die(l.raw)}${formula(l)}</div><h3>${res.title}</h3><p>${res.story}</p>${rd.options[l.option].percent!==undefined?`<p>Вложено ${l.cost} ЛК. Возврат фонда — ${l.payout} ЛК.</p>`:""}${changesBlock(l)}${cta("next",game.round===rounds.length-1?"Открыть итоговый отчёт":marketDue(game)?"Перейти к колесу":"Следующий раунд",game.round===rounds.length-1?"trophy":"flag")}`,step);}
+ return modalBox(outcomes[l.tier],`<div class="resultbox">${die(l.raw)}${formula(l)}</div><h3>${res.title}</h3><p>${res.story}</p>${rd.options[l.option].percent!==undefined?`<p>Вложено ${l.cost} ЛК. Возврат фонда — ${l.payout} ЛК.</p>`:""}${changesBlock(l)}${cta("desk","На пульт управления","layout-dashboard")}`,step);}
  if(game.phase==="market")return modalBox("Колесо фортуны",`<p>Один из восьми секторов изменит состояние вашего центра перед одиннадцатым раундом.</p><div class="wheelbox"><div class="wheel"><b>ϟ</b></div></div>${cta("spin","Крутить колесо","compass")}`,"Непредсказуемый рынок");
- return modalBox(marketEvents[game.market.index][0],`<p>Событие рынка учтено. С этими ресурсами вы начинаете следующий раунд.</p>${statlines(game.market.delta,true)}${cta("next",`Перейти к раунду ${game.round+2}`,"flag")}`,"Колесо фортуны");
+ return modalBox(marketEvents[game.market.index][0],`<p>Событие рынка учтено. С этими ресурсами вы начинаете следующий раунд.</p>${statlines(game.market.delta,true)}${cta("desk","На пульт управления","layout-dashboard")}`,"Колесо фортуны");
 }
 function show(kind,focus=true){
  modal=kind;const d=$("#dialog");let html="";
@@ -93,6 +117,10 @@ function animateRoll(isMarket){
 document.addEventListener("click",event=>{
  const b=event.target.closest("[data-action]");if(!b||b.disabled||busy)return;
  const action=b.dataset.action,idx=Number(b.dataset.index);
+ if(action==="desk" || (action==="close" && modal==="play" && ["result","marketResult"].includes(game.phase))){
+  game.atDesk=true;save();closeDialog();page="home";render();window.scrollTo(0,0);
+  $('[data-action="advance"]').focus({preventScroll:true});return;
+ }
  if(action==="close")return closeDialog();
  if(["home","journal"].includes(action)){page=action;render();window.scrollTo(0,0);return;}
  if(["rules","stats","map","reset"].includes(action))return show(action);
@@ -105,16 +133,16 @@ document.addEventListener("click",event=>{
  if(action==="confirmAnswer"&&game.phase==="quiz"&&game.answer!==null)game.phase="strategy";
  if(action==="confirmOption"&&game.phase==="strategy"&&game.option!==null)game.phase="roll";
  if(action==="roll"||action==="spin")return animateRoll(action==="spin");
- if(action==="next" || (action==="extend" && game.legacyReport)){
+ if((action==="advance" && game.atDesk) || (action==="extend" && game.legacyReport)){
   if(action==="extend"){delete game.legacyReport;game.phase="result";}
-  nextRound(game);save();render();
-  if(game.phase==="market")show("play");else{closeDialog();window.scrollTo(0,0);if(Object.keys(game.entry).length && game.phase==="brief"){show("stats");$("#dialog-body").innerHTML=modalBox("Состояние к началу раунда",`<p>${r().intro}</p>${game.refillRound===game.round?`<p class="feedback">Плановое пополнение: +${supplies[game.grants.at(-1)].budget} ЛК, до +15 энергии, +8 запасов и +6 состояния склада.</p>`:""}${statlines(game.entry,true)}${cta("play","Начать раунд","dices")}`,`Раунд ${pad(game.round+1)} · ${r().name}`);}}
+  delete game.atDesk;nextRound(game);save();render();
+  if(game.phase==="market")show("play");else{closeDialog();window.scrollTo(0,0);if(game.phase==="brief" && !Object.keys(game.entry).length){game.phase="quiz";save();render();show("play");}else if(Object.keys(game.entry).length && game.phase==="brief"){show("stats");$("#dialog-body").innerHTML=modalBox("Состояние к началу раунда",`<p>${r().intro}</p>${game.refillRound===game.round?`<p class="feedback">Плановое пополнение: +${supplies[game.grants.at(-1)].budget} ЛК, до +15 энергии, +8 запасов и +6 состояния склада.</p>`:""}${statlines(game.entry,true)}${cta("play","Начать раунд","dices")}`,`Раунд ${pad(game.round+1)} · ${r().name}`);}}
   return;
  }
  save();render();show("play");
 });
-$("#dialog").addEventListener("cancel",e=>{if(busy)e.preventDefault();});
-$("#dialog").addEventListener("click",e=>{if(!busy&&e.target===$("#dialog")){const box=e.target.getBoundingClientRect();if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)closeDialog();}});
+$("#dialog").addEventListener("cancel",e=>{if(busy)e.preventDefault();else if(modal==="play" && ["result","marketResult"].includes(game.phase)){e.preventDefault();$('[data-action="desk"]').click();}});
+$("#dialog").addEventListener("click",e=>{if(!busy&&e.target===$("#dialog")){const box=e.target.getBoundingClientRect();if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)$("#dialog [data-action=close]").click();}});
 let previouslyOpen=[];
 window.addEventListener("beforeprint",()=>{previouslyOpen=[...document.querySelectorAll("details:not([open])")];previouslyOpen.forEach(el=>el.open=true);});
 window.addEventListener("afterprint",()=>previouslyOpen.forEach(el=>el.open=false));
