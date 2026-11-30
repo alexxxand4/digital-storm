@@ -61,20 +61,15 @@ function picker(items,kind,chosen){
  return items.map((s,i)=>`<button class="pick ${i===chosen?"selected":""}" aria-pressed="${i===chosen}" data-action="${kind}" data-index="${i}" ${typeof s==="object"&&(optionCost(s,game.stats.budget)>game.stats.budget || (s.percent>0 && !game.stats.budget))?"disabled":""}><span class="letter">${"АБВГ"[i]}</span><span>${typeof s==="string"?s:s.name}${typeof s==="object"?`<small><span class="cost-tag">${optionCost(s,game.stats.budget)} ЛК${s.percent!==undefined?` · ${s.percent}% бюджета`:""}</span><span class="risk-tag">Риск: ${s.risk.toLowerCase()}</span>${(optionCost(s,game.stats.budget)>game.stats.budget || (s.percent>0 && !game.stats.budget))?" · Недостаточно средств":""}</small>`:""}</span></button>`).join("");
 }
 function partnerPicker(rd){
- const profiles=[
-  ["truck","Транспорт","15 машин · 97% доставок вовремя","Раунд 17 · городской транспорт","Сервис +4 или +8. При большом успехе также экология +4."],
-  ["activity","Холодовая логистика","9 рефрижераторов · точность мониторинга 98%","Раунд 13 · контроль груза","Запасы +4 и сервис +3 либо запасы +8 и сервис +6."],
-  ["warehouse","Хранение","450 палетомест · точность учёта 96%","Раунд 12 · переполнение склада","Запасы +4 и сервис +3 либо запасы +8 и сервис +6."],
-  ["users","Собственные ресурсы","Работа силами своей команды","Без договора","Сохраняете бюджет. Помощь партнёра в будущих кризисах недоступна."]
- ];
  return `<div class="partners">${rd.options.map((o,i)=>{
-  const [symbol,category,capacity,when,effect]=profiles[i];
+  const profile=partnerProfiles[i];
   const selected=game.option===i,disabled=o.cost>game.stats.budget;
-  return `<button type="button" class="partner" aria-pressed="${selected}" data-action="option" data-index="${i}" ${disabled?"disabled":""}>
-   <span class="partner-top"><span class="partner-icon">${icon(symbol)}</span><span>${category}</span><span class="partner-check">${selected?icon("check"):""}</span></span>
-   <strong>${o.name.split(" · ")[0]}</strong><span class="partner-cap">${capacity}</span>
+  return `<article class="partner-item"><button type="button" class="partner" aria-pressed="${selected}" data-action="option" data-index="${i}" ${disabled?"disabled":""}>
+   <span class="partner-top"><span class="partner-icon">${icon(profile.icon)}</span><span>${profile.category}</span><span class="partner-check">${selected?icon("check"):""}</span></span>
+   <strong>${profile.name}</strong><span>${profile.summary}</span>
    <span class="partner-price">${o.cost} ЛК · Риск: ${o.risk.toLowerCase()}</span>
-   <b>${when}</b><span>${effect}</span>${disabled?"<small>Недостаточно средств</small>":""}</button>`;
+   <b>${profile.when}</b><span>${profile.shortBenefit}</span>${disabled?"<small>Недостаточно средств</small>":""}</button>
+   <a class="profile-link" href="./partner.html?company=${profile.slug}" aria-label="Подробнее: ${profile.name}">Подробнее</a></article>`;
  }).join("")}</div>`;
 }
 function modalBox(title,content,overline=""){return `<div class="dialog-inner"><div class="dialog-head"><div>${overline?`<span class="kicker">${overline}</span>`:""}<h2 id="modal-title" tabindex="-1">${title}</h2></div><button class="iconbtn" data-action="close" aria-label="Закрыть">${icon("x")}</button></div>${content}</div>`;}
@@ -147,3 +142,8 @@ let previouslyOpen=[];
 window.addEventListener("beforeprint",()=>{previouslyOpen=[...document.querySelectorAll("details:not([open])")];previouslyOpen.forEach(el=>el.open=true);});
 window.addEventListener("afterprint",()=>previouslyOpen.forEach(el=>el.open=false));
 render();
+
+if(location.hash==="#partners" && game.round===10 && game.phase==="strategy")show("play");
+document.addEventListener("click",event=>{
+ if(event.target.closest(".profile-link"))history.replaceState(null,"","#partners");
+});
