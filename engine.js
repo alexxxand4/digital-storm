@@ -10,14 +10,26 @@ const marketEvents = [
  ["Подорожание топлива",{budget:-120,eco:-5}],["Сбой сканеров",{it:-12,stock:-4}],
  ["Поломка оборудования",{facility:-10}],["Сотрудник пропустил смену",{staff:-1,energy:-10}]
 ];
-const marketAfter = 5;
-const reserve = {budget:650, energy:15, stock:8, facility:6};
-const reserveNote = "Центр получил ещё 650 ЛК. Новая смена восстановила до 15 пунктов энергии, поставка пополнила запасы максимум на 8 пунктов, техобслуживание вернуло складу до 6 пунктов состояния.";
+const marketAfter = 10;
+const supplies = {
+ 5:{budget:650,energy:15,stock:8,facility:6},
+ 10:{budget:800,energy:15,stock:8,facility:6},
+ 15:{budget:900,energy:15,stock:8,facility:6}
+};
+function fundedBudget(g){return initial.budget+g.grants.reduce((sum,n)=>sum+supplies[n].budget,0);}
+function optionCost(opt,budget){return opt.percent===undefined?opt.cost:Math.ceil(budget*opt.percent/100);}
+function contract(g){
+ const decision=g.log.find(l=>l.round===10);
+ if(!decision || !decision.tier || decision.option===3)return null;
+ const strong=decision.tier===2;
+ return {name:rounds[10].options[decision.option].name.split(" · ")[0],round:[17,13,12][decision.option],
+ change:decision.option===0?(strong?{service:8,eco:4}:{service:4}):{stock:strong?8:4,service:strong?6:3}};
+}
 const knowledgeMaximum = 120;
 const outcomes=["Неудача","Частичный успех","Большой успех"];
-function freshGame(){return {version:2,refilled:false,round:0,phase:"brief",stats:{...initial},log:[],market:null,answer:null,option:null,entry:{}}}
+function freshGame(){return {version:3,grants:[],round:0,phase:"brief",stats:{...initial},log:[],market:null,answer:null,option:null,entry:{}}}
 function restoreGame(saved){
- if(!saved || ![1,2].includes(saved.version) || !rounds[saved.round] || !Array.isArray(saved.log) || !Object.keys(initial).every(k=>Number.isFinite(saved.stats?.[k])))return freshGame();
+ if(!saved || ![1,2,3].includes(saved.version) || !rounds[saved.round] || !Array.isArray(saved.log) || !Object.keys(initial).every(k=>Number.isFinite(saved.stats?.[k])))return freshGame();
  if(saved.version===1){
   saved.version=2;
   saved.refilled=false;
@@ -25,9 +37,15 @@ function restoreGame(saved){
   if(saved.phase==="market")saved.phase="result";
   if(saved.phase==="finished")saved.legacyReport=true;
  }
+ if(saved.version===2){
+  saved.grants=saved.refilled?[5]:[];
+  if(saved.phase==="finished")saved.legacyReport=saved.log.length;
+  if(saved.phase==="market" && saved.round!==marketAfter-1)saved.phase="result";
+  saved.version=3;
+ }
  return saved;
 }
-function campaignLength(g){return g.legacyReport?6:rounds.length;}
+function campaignLength(g){return g.legacyReport||rounds.length;}
 function marketDue(g){return g.round+1===marketAfter && !g.market;}
 function difference(before,after){
  return Object.fromEntries(Object.keys(initial).filter(k=>before[k]!==after[k]).map(k=>[k,after[k]-before[k]]));
@@ -41,12 +59,15 @@ function penalty(stats,opt){
 function resolveTurn(g,raw){
  if(g.phase!=="roll")return;
  const r=rounds[g.round], opt=r.options[g.option], before={...g.stats};
- if(opt.cost>before.budget)throw Error("Недостаточно кредитов");
+ const cost=optionCost(opt,before.budget);
+ if(cost>before.budget)throw Error("Недостаточно кредитов");
  const bonus=Number(g.answer===r.correct), loss=penalty(g.stats,opt);
  const total=Math.max(1,Math.min(6,raw+bonus-loss)),tier=Math.floor((total-1)/2);
- apply(g.stats,{budget:-opt.cost});apply(g.stats,opt.results[tier].change);
- if(before.facility<40)apply(g.stats,{stock:-3});
- g.log.push({round:g.round,answer:g.answer,option:g.option,raw,bonus,loss,total,tier,entry:{...g.entry},refill:g.refillRound===g.round,delta:difference(before,g.stats)});
+ const payout=Math.round(cost*(opt.returns?.[tier]||0));
+ apply(g.stats,{budget:payout-cost});apply(g.stats,opt.results[tier].change);
+ if(g.round===14 && g.option===0 && tier>0 && contract(g)?.round===13)apply(g.stats,{it:3});
+ if(before.facility<40 && opt.percent!==0)apply(g.stats,{stock:-3});
+ g.log.push({round:g.round,answer:g.answer,option:g.option,raw,bonus,loss,total,tier,cost,payout,entry:{...g.entry},refill:g.refillRound===g.round,delta:difference(before,g.stats)});
  g.phase="result";
 }
 function nextRound(g){
@@ -55,13 +76,16 @@ function nextRound(g){
  if(g.round===rounds.length-1){g.phase="finished";return;}
  g.round++;
  const before={...g.stats};
- if(g.round>=marketAfter && !g.refilled){
-  apply(g.stats,reserve);
-  g.refilled=true;
-  g.refillRound=g.round;
+ for(const [key,amount] of Object.entries(supplies)){
+  const milestone=Number(key);
+  if(g.round>=milestone && !g.grants.includes(milestone)){
+   apply(g.stats,amount);g.grants.push(milestone);g.refillRound=g.round;
+  }
  }
  const extra=(before.fleet<=3?4:0)+(before.stock<25?3:0);
  apply(g.stats,{service:-extra});apply(g.stats,rounds[g.round].crisis);
+ const partner=contract(g);
+ if(partner?.round===g.round+1)apply(g.stats,partner.change);
  g.entry=difference(before,g.stats);
  g.answer=null;g.option=null;g.phase="brief";
 }
@@ -72,7 +96,7 @@ function spinMarket(g,index){
 }
 function score(g){
  const s=g.stats, crew=.6*s.energy+40*Math.min(1,s.staff/12);
- const efficiency=Math.round(120*Math.min(1,s.budget/(g.legacyReport?initial.budget:initial.budget+reserve.budget))+2*s.service+80*Math.min(1,s.fleet/6)+.8*(s.facility+crew+s.it+s.stock+s.eco));
+ const efficiency=Math.round(120*Math.min(1,s.budget/(g.legacyReport===6?initial.budget:fundedBudget(g)))+2*s.service+80*Math.min(1,s.fleet/6)+.8*(s.facility+crew+s.it+s.stock+s.eco));
  const correct=g.log.reduce((a,l)=>a+l.bonus,0);
  const knowledge=correct*knowledgeMaximum/campaignLength(g);
  const awards=[["Надёжная команда",s.staff>=10 && s.energy>=70],["Идеальный склад",s.facility>=75 && s.stock>=50],["Цифровой лидер",s.it>=75],["Клиент всегда прав",s.service>=80]].filter(x=>x[1]).map(x=>x[0]);
